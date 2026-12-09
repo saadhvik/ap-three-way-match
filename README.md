@@ -6,7 +6,7 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 - the false-approval rate is **certified**, not just reported;
 - **no model can approve a payment.**
 
-**Status: week 2 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Week 2 so far: arithmetic checks, OCR, and a rules extraction baseline. No trained models yet. The full plan is in [docs/plan.md](docs/plan.md).
+**Status: weeks 2 and 3 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Built since: arithmetic checks, OCR, a rules extraction baseline, a LayoutLMv3 training setup (run pending on Kaggle), and line-item matching. The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Week 1
 
@@ -61,6 +61,29 @@ Most of the remaining gap is the OCR engine, not the labeller. On a 40-page chec
 A missing unit can be filled from the PO line during matching, which is why both line scores are reported.
 
 `training/train_layoutlmv3.py` fine-tunes LayoutLMv3 on a Kaggle or Colab GPU from `data/layout/*.jsonl`. `apmatch.evaluation.score_token_preds` scores its output with the same decoder.
+
+## Week 3 (in progress): line-item matching
+
+`src/apmatch/linematch.py` maps a vendor's line text to a catalogue SKU and the billed unit to base units per unit:
+- **Stage 0, vendor part number:** a printed part number found in the ERP's vendor-part table decides the SKU outright.
+- **Text matcher, used when no part number is printed:** BM25 candidates, then a learned reranker. Its features are BM25 score, character and token overlap, bge-small similarity, and an attribute check (thread, diameter, length, gauge, grit, mil, weight). A candidate that contradicts an attribute the vendor states is penalised.
+- **Unit parser:** handles `BX50`, `C/100`, `50/BX`, `(25 PC)`, `M` (thousand feet), and synonyms such as BOX, EACH and REEL.
+
+Everything is fitted on generated lines from train-split vendors and calibrated on calibration-split vendors. The hand-written gold set (200 lines, plus 20 deliberate near-miss non-matches, `eval/gold_line_matching.csv`) is only scored. While building the dev pipeline I looked at about ten gold misses from plain BM25; no abbreviation or rule was added because of them.
+
+| Matcher, on the 220 gold lines | Top-1 (200 positives) | Unit right, when SKU right | ECE |
+|---|---:|---:|---:|
+| BM25 | 83.0% | 95.8% | 0.246 |
+| Reranker, lexical features | 87.5% | 96.0% | 0.086 |
+| Reranker + bge-small | 88.5% | 96.1% | 0.086 |
+| Reranker + bge-small fine-tuned on train-vendor lines | **93.0%** | 96.2% | 0.112 |
+
+The 90% top-1 target is met. **The calibration target (ECE ≤ 0.05) is missed:**
+- **Why:** confidence is calibrated on generated lines, and their errors differ from the hand-written ones. Many generated lines are truncated ("… BLUE SI"), so when their SKU is hidden, an identical-looking sibling remains.
+- **What the threshold does:** it is chosen on calibration at 97% precision. On gold it answers 70% of lines and abstains on 15 of the 20 deliberate non-matches. 149 of the 154 answered lines are right (96.8%).
+- **Next step:** fixing calibration needs a calibration set that looks like real vendor text.
+
+`training/finetune_bge.py` fine-tunes bge-small (MIT) on CPU in about 12 minutes, with in-batch negatives and one BM25 hard negative per pair.
 
 ## Run it
 
