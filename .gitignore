@@ -9,3 +9,4 @@ data/rendered/
 data/external/
 artifacts/
 mlruns/
+data/*.log
