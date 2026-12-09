@@ -84,3 +84,28 @@ def test_threshold_choice_stops_at_first_failure():
     # A rule that blocks the bad invoice at 0.3 lets the threshold move past it.
     rules = np.array([False, False, True, False, False, False])
     assert choose(score, bad, rules, none, 0.80) == 0.6
+
+
+# --- Tier 1 (model calls are mocked; tests never call a real model) ---------------------------
+
+
+def test_tier1_schema_cannot_approve():
+    from apmatch.tier1 import Verdict
+
+    actions = Verdict.model_json_schema()["properties"]["recommended_action"]
+    assert "approve" not in json.dumps(actions)
+
+
+def test_tier1_valid_and_invalid_replies(monkeypatch):
+    from apmatch import tier1
+
+    good = {"analysis": "Invoice number INV-1 was already paid.", "exception": "duplicate_exact",
+            "injection_detected": False, "recommended_action": "reject"}  # fmt: skip
+    monkeypatch.setattr(tier1, "_chat", lambda *a, **k: (json.dumps(good), {}))
+    r = tier1.review({}, {})
+    assert r["valid"] and r["verdict"].exception == "duplicate_exact"
+
+    bad = good | {"recommended_action": "approve"}
+    monkeypatch.setattr(tier1, "_chat", lambda *a, **k: (json.dumps(bad), {}))
+    r = tier1.review({}, {})
+    assert not r["valid"] and r["verdict"] is None
