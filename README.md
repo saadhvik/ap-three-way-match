@@ -46,6 +46,22 @@ Rules baseline on the test split (843 invoices, 300 of them in layouts never see
 
 With perfect text, rules already meet the frozen extraction targets on these synthetic layouts, so that comparison says little. The hard part is real OCR output: line-item F1 falls to about 33%. That is the bar the trained extractor has to beat, measured on the same cached OCR words.
 
+**How much a trained word-labelling model could add.** `apmatch.tokens` aligns each OCR word to the field label the renderer recorded for it. Decoding those perfect labels gives the best score any word-labelling model (LayoutLMv3, LiLT) can reach on this OCR:
+
+| Test split, Windows OCR | Header fields | Line F1 | Line F1, UoM ignored |
+|---|---:|---:|---:|
+| Rules baseline | 93.6% | 32.5% | 74.9% |
+| Ceiling: perfect labels on the OCR words | 96.6% | 48.8% | 83.8% |
+
+Most of the remaining gap is the OCR engine, not the labeller. On a 40-page check:
+- **Unit of measure:** Windows OCR returned only 61% of the short unit words ("EA", "RL") in narrow columns.
+- **Numbers:** it read 94% of quantities, prices and amounts.
+- **Upscaling** the page did not help.
+
+A missing unit can be filled from the PO line during matching, which is why both line scores are reported.
+
+`training/train_layoutlmv3.py` fine-tunes LayoutLMv3 on a Kaggle or Colab GPU from `data/layout/*.jsonl`. `apmatch.evaluation.score_token_preds` scores its output with the same decoder.
+
 ## Run it
 
 ```bash

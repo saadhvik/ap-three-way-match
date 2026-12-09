@@ -123,3 +123,32 @@ def test_windows_ocr_reads_a_rendered_page(docs, tmp_path):
     for w in words:
         x0, y0, x1, y1 = w["box"]
         assert 0 <= x0 < x1 and 0 <= y0 < y1
+
+
+def test_align_and_decode_round_trip_on_rendered_words(docs):
+    """Rendered words aligned to themselves keep their labels, and decoding them recovers the invoice."""
+    from apmatch.tokens import align, decode
+
+    preds, golds = {}, {}
+    for i, d in enumerate(docs[:25]):
+        pages = []
+        for pg in render_document(d, i % 20):
+            ws = [{"text": w["text"], "box": w["box"]} for w in pg.words]
+            labs = align(ws, pg.words)
+            assert labs == [w["label"] for w in pg.words]
+            pages.append([{**w, "label": lab} for w, lab in zip(ws, labs, strict=True)])
+        preds[d["doc_id"]] = decode(pages)
+        golds[d["doc_id"]] = gold_from_document(d)
+    s = score(preds, golds)
+    assert s["header_accuracy_mean"] >= 0.97, s
+    assert s["line_f1"] >= 0.97, s
+
+
+def test_line_score_ignoring_uom(docs):
+    d = next(x for x in docs if x["lines"])
+    g = gold_from_document(d)
+    p = json.loads(json.dumps(g))
+    for ln in p["lines"]:
+        ln["uom"] = None
+    s = score({d["doc_id"]: p}, {d["doc_id"]: g})
+    assert s["line_f1"] == 0.0 and s["line_f1_ignoring_uom"] == 1.0

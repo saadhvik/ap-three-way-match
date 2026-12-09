@@ -10,3 +10,4 @@ data/external/
 artifacts/
 mlruns/
 data/*.log
+data/layout/

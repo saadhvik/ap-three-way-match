@@ -14,6 +14,8 @@ Scores:
 - header field accuracy: exact match after light normalisation (case, spaces, punctuation in names);
 - line items: a predicted line is correct only if qty, UoM, unit price and amount all match a gold
   line exactly (multiset match). Precision, recall and F1 are micro-averaged over all lines;
+- line items ignoring UoM: the same, without the unit. Windows OCR drops many short unit words
+  ("EA", "RL") in narrow columns, so this separates OCR misses from extractor mistakes;
 - document exact: every header field and every line correct.
 """
 
@@ -85,7 +87,7 @@ def _line_key(ln: dict) -> tuple:
 def score(preds: dict[str, dict], golds: dict[str, dict]) -> dict:
     """preds and golds are keyed by doc_id. A doc missing from preds counts as all-wrong."""
     field_ok = Counter()
-    tp = n_pred = n_gold = 0
+    tp = n_pred = n_gold = tp_nu = 0
     doc_exact = 0
     for doc_id, g in golds.items():
         p = preds.get(doc_id) or {}
@@ -97,6 +99,8 @@ def score(preds: dict[str, dict], golds: dict[str, dict]) -> dict:
         pk = Counter(_line_key(x) for x in p.get("lines") or [])
         gk = Counter(_line_key(x) for x in g["lines"])
         hit = sum((pk & gk).values())
+        nu = lambda k: (k[0], k[2], k[3])  # noqa: E731
+        tp_nu += sum((Counter(nu(k) for k in pk.elements()) & Counter(nu(k) for k in gk.elements())).values())
         tp += hit
         n_pred += sum(pk.values())
         n_gold += sum(gk.values())
@@ -111,5 +115,6 @@ def score(preds: dict[str, dict], golds: dict[str, dict]) -> dict:
         "line_precision": round(prec, 4),
         "line_recall": round(rec, 4),
         "line_f1": round(2 * prec * rec / max(1e-9, prec + rec), 4),
+        "line_f1_ignoring_uom": round(2 * tp_nu / max(1, n_pred + n_gold), 4),
         "doc_exact": round(doc_exact / n, 4),
     }

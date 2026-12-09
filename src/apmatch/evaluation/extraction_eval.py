@@ -20,6 +20,7 @@ from pathlib import Path
 from apmatch.baseline_rules import extract
 from apmatch.erp import UNSEEN_TEMPLATES
 from apmatch.extraction import gold_from_document, score
+from apmatch.tokens import align, decode
 
 
 def load_pages(split_dir: Path, source: str) -> tuple[dict[str, list[list[dict]]], dict[str, int]]:
@@ -55,9 +56,13 @@ def evaluate(split: str = "test", root: Path = Path("data/rendered"), extractor=
         d["doc_id"]: gold_from_document(d) for d in map(json.loads, (split_dir / "docs.jsonl").open(encoding="utf-8"))
     }
     out = {}
-    for source in ("oracle", "ocr"):
-        pages, tpl = load_pages(split_dir, source)
-        preds = {k: extractor(v) for k, v in pages.items()}
+    for source in ("oracle", "ocr", "ocr_label_ceiling"):
+        pages, tpl = load_pages(split_dir, "ocr" if source == "ocr_label_ceiling" else source)
+        if source == "ocr_label_ceiling":
+            # Perfect field labels on the OCR words: the best any word-labelling model can do on this OCR.
+            preds = _label_ceiling(split_dir, pages)
+        else:
+            preds = {k: extractor(v) for k, v in pages.items()}
         res = {"all": score(preds, golds)}
         for name, keep in (("seen", lambda t: t not in UNSEEN_TEMPLATES), ("unseen", lambda t: t in UNSEEN_TEMPLATES)):
             sub = {k: g for k, g in golds.items() if keep(tpl[k])}
@@ -65,6 +70,24 @@ def evaluate(split: str = "test", root: Path = Path("data/rendered"), extractor=
                 res[name] = score(preds, sub)
         out[source] = res
     return out
+
+
+def _label_ceiling(split_dir: Path, pages: dict[str, list[list[dict]]]) -> dict[str, dict]:
+    ann = sorted(
+        (json.loads(x) for x in (split_dir / "annotations.jsonl").open(encoding="utf-8")),
+        key=lambda a: (a["doc_id"], a["page"]),
+    )
+    rendered: dict[str, list[list[dict]]] = defaultdict(list)
+    for a in ann:
+        rendered[a["doc_id"]].append(a["words"])
+    preds = {}
+    for doc_id, pgs in pages.items():
+        labelled = [
+            [{**w, "label": lab} for w, lab in zip(ws, align(ws, rw), strict=True)]
+            for ws, rw in zip(pgs, rendered[doc_id], strict=True)
+        ]
+        preds[doc_id] = decode(labelled)
+    return preds
 
 
 if __name__ == "__main__":
@@ -76,5 +99,5 @@ if __name__ == "__main__":
         for part, s in r.items():
             print(
                 f"{source:6} {part:6} docs={s['docs']:4} header={s['header_accuracy_mean']:.3f} "
-                f"line_f1={s['line_f1']:.3f} doc_exact={s['doc_exact']:.3f}"
+                f"line_f1={s['line_f1']:.3f} no_uom={s['line_f1_ignoring_uom']:.3f} doc_exact={s['doc_exact']:.3f}"
             )
