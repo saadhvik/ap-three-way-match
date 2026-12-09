@@ -3,6 +3,7 @@ name = "apmatch"
 version = "0.1.0"
 description = "AP three-way invoice match and exception triage"
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "saadhvik", email = "96673751+saadhvik@users.noreply.github.com" }
 ]
