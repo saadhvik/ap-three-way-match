@@ -35,6 +35,7 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+per-file-ignores = { "eval/authoring/*" = ["E501"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
