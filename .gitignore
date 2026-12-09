@@ -12,3 +12,4 @@ mlruns/
 data/*.log
 data/layout/
 data/features/
+data/generated_b/
