@@ -89,10 +89,10 @@ def test_documents_carry_no_label_fields(small):
 
 
 def test_pipeline_code_never_reads_labels():
-    """Only the generator may touch the truth folder. Every other module is pipeline code."""
+    """Only the generator and the evaluation package may touch labels. Every other module is pipeline code."""
     allowed = {"generate.py", "invoices.py"}
     for path in SRC.rglob("*.py"):
-        if path.name not in allowed:
+        if path.name not in allowed and "evaluation" not in path.parts:
             text = path.read_text(encoding="utf-8")
             assert "truth" not in text and "labels.csv" not in text, path.name
 
