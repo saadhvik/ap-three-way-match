@@ -6,7 +6,7 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 - the false-approval rate is **certified**, not just reported;
 - **no model can approve a payment.**
 
-**Status: weeks 2 and 3 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Built since: arithmetic checks, OCR, a rules extraction baseline, a LayoutLMv3 training setup (run pending on Kaggle), and line-item matching. The full plan is in [docs/plan.md](docs/plan.md).
+**Status: weeks 2 and 3 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Built since: arithmetic checks, OCR, a rules extraction baseline, LayoutLMv3 fine-tuned on Kaggle (it reaches the OCR ceiling), and line-item matching. The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Week 1
 
@@ -51,7 +51,12 @@ With perfect text, rules already meet the frozen extraction targets on these syn
 | Test split, Windows OCR | Header fields | Line F1 | Line F1, UoM ignored |
 |---|---:|---:|---:|
 | Rules baseline | 93.6% | 32.5% | 74.9% |
+| LayoutLMv3-base, fine-tuned (8 epochs, Kaggle T4) | **97.1%** | **48.7%** | **83.8%** |
 | Ceiling: perfect labels on the OCR words | 96.6% | 48.8% | 83.8% |
+
+On the 300 test documents from the six templates never seen in training, LayoutLMv3 scores 97.6% header, 43.7% line F1 and 89.3% line F1 with UoM ignored. The rules score 94.0%, 27.5% and 83.4% there, and the ceiling is 97.0%, 43.9% and 89.5%.
+
+The fine-tuned model reaches the ceiling: on every column it is within 0.2 points of what perfect labels would give, and its header accuracy is slightly above it. The gap to the frozen line-item target (85%) is therefore not a modelling problem. It is the OCR engine, as the next section shows. The header target (92%) is met.
 
 Most of the remaining gap is the OCR engine, not the labeller. On a 40-page check:
 - **Unit of measure:** Windows OCR returned only 61% of the short unit words ("EA", "RL") in narrow columns.
@@ -60,7 +65,7 @@ Most of the remaining gap is the OCR engine, not the labeller. On a 40-page chec
 
 A missing unit can be filled from the PO line during matching, which is why both line scores are reported.
 
-`training/train_layoutlmv3.py` fine-tunes LayoutLMv3 on a Kaggle or Colab GPU from `data/layout/*.jsonl`. `apmatch.evaluation.score_token_preds` scores its output with the same decoder.
+`training/train_layoutlmv3.py` fine-tunes LayoutLMv3 on a Kaggle or Colab GPU from `data/layout/*.jsonl` (validation loss 0.54 after epoch 1, 0.036 after epoch 8). `apmatch.evaluation.score_token_preds` scores its output with the same decoder; the predictions are in `artifacts/layoutlmv3/`.
 
 ## Week 3 (in progress): line-item matching
 
