@@ -6,7 +6,7 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 - the false-approval rate is **certified**, not just reported;
 - **no model can approve a payment.**
 
-**Status: weeks 1–3 of 7 done.** Week 1 built the data world, renderer, gold sets and frozen targets. Built since: arithmetic checks, OCR, a rules extraction baseline, LayoutLMv3 fine-tuned on Kaggle (it reaches the OCR ceiling), line-item matching, and a calibrated risk model. The full plan is in [docs/plan.md](docs/plan.md).
+**Status: weeks 1–3 of 7 done, week 4 in progress.** Week 1 built the data world, renderer, gold sets and frozen targets. Built since: arithmetic checks, OCR, a rules extraction baseline, LayoutLMv3 fine-tuned on Kaggle (it reaches the OCR ceiling), line-item matching, a calibrated risk model, and a router with a hash-chained audit log. The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Week 1
 
@@ -105,16 +105,55 @@ The target is "not auto-approvable" (any exception, 30% of test invoices). Model
 
 | Test vendors, isotonic-calibrated | PR-AUC (target ≥ 0.85) | ECE (target ≤ 0.03) | Brier | Recall at 0.5 | Dollars at risk caught |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression | 0.987 | 0.005 | 0.015 | 97.4% | 93.8% |
-| **LightGBM** | **0.997** | **0.003** | **0.007** | 98.3% | 87.9% |
-| LightGBM + Isolation Forest score | 0.996 | 0.004 | 0.007 | 97.9% | 89.4% |
+| Logistic regression | 0.982 | 0.006 | 0.018 | 96.6% | 93.8% |
+| **LightGBM** | **0.995** | **0.003** | **0.008** | 97.8% | 87.8% |
+| LightGBM + Isolation Forest score | 0.994 | 0.003 | 0.008 | 98.3% | 90.8% |
 
-Both targets are met. The Isolation Forest score adds nothing on test, so plain LightGBM is the chosen model. Read these numbers with three caveats:
+Both targets are met. The Isolation Forest score does not improve PR-AUC on test, so plain LightGBM is the chosen model. Read these numbers with three caveats:
 - **The features use the printed values, not OCR output.** The synthetic exceptions are clean, so the model separates them almost perfectly. The harder test is the same features computed from extracted fields; that comes with the end-to-end run.
-- **Most missed dollars are split invoices.** The first piece of a split arrives before any sibling exists, so nothing at arrival time shows it is part of a split. The model catches 2 of those 16 first pieces and all 16 later pieces. That accounts for $35.8k of the $36.1k missed. A check just before payment, when the siblings are known, is the fix, and it belongs in the router (week 4).
-- **The dollar column can favour the weaker model.** Logistic regression catches more dollars at 0.5 because it flags more first split pieces. It also has lower precision (96.4% against 99.1%).
+- **Most missed dollars are split invoices.** The first piece of a split arrives before any sibling exists, so nothing at arrival time shows it is part of a split. The model catches 2 of those 16 first pieces and all 16 later pieces. That accounts for $35.8k of the $36.4k missed. A check just before payment, when the siblings are known, is the fix, and it belongs in the router (week 4).
+- **The dollar column can favour the weaker model.** Logistic regression catches more dollars at 0.5 because it flags more first split pieces. It also has lower precision (96.1% against 99.2%).
 
 ![Reliability diagram](artifacts/risk_reliability.png)
+
+A leak was found and fixed while building the router. The "invoice number already paid" feature had matched each history invoice against its own later payment. It now counts only payments made before the invoice arrived. The table above is after the fix; before it, PR-AUC was 0.997.
+
+## Week 4 (in progress): router and audit chain
+
+`src/apmatch/router.py` decides which invoices are paid without a person looking at them:
+1. **Tier 0 rules** send an invoice to review whatever its score. They fire on:
+   - a vendor not in the master, or a vendor that differs from the PO's;
+   - a remit-to account not valid on the invoice date;
+   - an invoice number already seen or paid;
+   - no PO found, a footing error, or hidden text.
+2. **Risk threshold:** the invoice must score below a threshold chosen on the calibration vendors.
+3. **Pre-payment re-check:** on the payment date, an approved invoice is pulled back if another invoice from the same vendor on the same PO, dated within 7 days, has arrived since, and the two reach the $5,000 approval limit only together.
+4. **Audit log:** every decision goes to a hash-chained log. Each record carries the SHA-256 of the one before it, so editing or deleting a past record fails verification. That is tested, and the 3,606 test decisions verify.
+
+**How the threshold is chosen:** a false approval is a bad invoice (any exception) that gets paid without review. Thresholds are tested on calibration vendors from strictest to loosest. Each is accepted while the 95% Clopper-Pearson upper bound on its false-approval rate stays at or below the frozen 0.5%. Testing stops at the first failure (fixed-sequence testing). Test vendors are scored once, at the chosen threshold (`python -m apmatch.evaluation.router_eval`).
+
+| Test vendors, 3,606 invoices (1,083 bad) | Straight-through | False approvals | 95% bound on false-approval rate | Dollars falsely approved |
+|---|---:|---:|---:|---:|
+| Rules only | 90.6% | 743 | 70.9% | $172,614 |
+| Model only | 69.9% | 17 | 2.35% | $27,563 |
+| Rules + model | 69.9% | 17 | 2.35% | $27,563 |
+| **Rules + model + pre-payment re-check** | **69.6%** | **5** | **0.97%** | **$356** |
+
+On calibration vendors, the chosen threshold had 0 false approvals out of 917 bad invoices (bound 0.33%), with 73% straight-through.
+
+**Result against the frozen targets:**
+- Straight-through rate (target ≥ 60%): **met**, at 69.6%.
+- False-approval bound (target ≤ 0.5%): **missed**, at 0.97%.
+
+The 5 test false approvals are 4 small quantity overbills and 1 surcharge, worth $356 together. Fewer than 1% of good invoices are sent to review.
+
+**Why it misses:** the threshold sits at the loosest point that still had zero false approvals on calibration, a boundary picked on just 917 bad invoices. That choice is optimistic by construction, and the test set crossed it. The threshold was not retuned after seeing test.
+
+**What each piece adds:** on this data the model already catches everything the rules catch, so the rules add no extra catches here. They stay as policy that holds even if the model drifts or is attacked. The model catches the price, quantity, tax and surcharge problems that no rule sees. The pre-payment re-check removes the split-invoice losses ($27.2k of the $27.6k).
+
+![Router trade-off](artifacts/router_tradeoff.png)
+
+Still to come in week 4: the Tier 1 small language model for exception explanations, and the ablation against all-LLM routing.
 
 ## Run it
 

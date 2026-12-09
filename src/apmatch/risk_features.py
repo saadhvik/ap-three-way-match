@@ -102,7 +102,12 @@ class Erp:
         self.accounts: dict[str, list[dict]] = defaultdict(list)
         for r in _read(e / "vendor_bank_accounts.csv"):
             self.accounts[r["vendor_id"]].append(r)
-        self.paid = {(r["vendor_id"], r["invoice_number"]) for r in _read(e / "payments.csv")}
+        # Earliest payment date per (vendor, invoice number). Only payments made before an invoice
+        # arrives may be used for it; a payment of the invoice itself comes later.
+        self.paid: dict[tuple[str, str], date] = {}
+        for r in _read(e / "payments.csv"):
+            k = (r["vendor_id"], r["invoice_number"])
+            self.paid[k] = min(self.paid.get(k, _d(r["paid_date"])), _d(r["paid_date"]))
 
 
 def build(gen_dir: Path = Path("data/generated")) -> dict[str, dict[str, float]]:
@@ -191,7 +196,8 @@ def build(gen_dir: Path = Path("data/generated")) -> dict[str, dict[str, float]]
         # Duplicates and splitting, against this vendor's earlier invoices.
         prior = history[vkey]
         f["inv_number_seen"] = float(any(h["inv"] == d["invoice_number"] for h in prior))
-        f["inv_number_paid"] = float(bool(vid) and (vid, d["invoice_number"]) in erp.paid)
+        paid_on = erp.paid.get((vid, d["invoice_number"])) if vid else None
+        f["inv_number_paid"] = float(paid_on is not None and paid_on < _d(meta[d["doc_id"]]["arrival_ts"]))
         similar = [h for h in prior if abs(h["total"] - total) <= 0.02 * max(total, 1)]
         if similar:
             h = min(similar, key=lambda h: _edit(h["inv"], d["invoice_number"]))

@@ -1,0 +1,103 @@
+{
+  "threshold": 0.44231042151506106,
+  "calibration": {
+    "invoices": 3467,
+    "bad_invoices": 917,
+    "auto_approved": 2530,
+    "stp_rate": 0.7297,
+    "false_approvals": 0,
+    "false_approval_rate": 0.0,
+    "false_approval_upper_95": 0.00326,
+    "false_approved_dollars": 0.0,
+    "false_approved_exceptions": {},
+    "good_sent_to_review_share": 0.0078
+  },
+  "test": {
+    "invoices": 3606,
+    "bad_invoices": 1083,
+    "auto_approved": 2508,
+    "stp_rate": 0.6955,
+    "false_approvals": 5,
+    "false_approval_rate": 0.00462,
+    "false_approval_upper_95": 0.00968,
+    "false_approved_dollars": 356.27,
+    "false_approved_exceptions": {
+      "qty_overbilled": 4,
+      "unapproved_surcharge": 1
+    },
+    "good_sent_to_review_share": 0.0079
+  },
+  "ablation_test": {
+    "rules_only": {
+      "invoices": 3606,
+      "bad_invoices": 1083,
+      "auto_approved": 3266,
+      "stp_rate": 0.9057,
+      "false_approvals": 743,
+      "false_approval_rate": 0.68606,
+      "false_approval_upper_95": 0.70932,
+      "false_approved_dollars": 172614.41,
+      "false_approved_exceptions": {
+        "price_creep": 247,
+        "price_variance": 134,
+        "tax_error": 101,
+        "qty_overbilled": 97,
+        "unapproved_surcharge": 74,
+        "duplicate_near": 60,
+        "split_invoice": 30
+      },
+      "good_sent_to_review_share": 0.0
+    },
+    "model_only": {
+      "invoices": 3606,
+      "bad_invoices": 1083,
+      "auto_approved": 2522,
+      "stp_rate": 0.6994,
+      "false_approvals": 17,
+      "false_approval_rate": 0.0157,
+      "false_approval_upper_95": 0.02345,
+      "false_approved_dollars": 27562.62,
+      "false_approved_exceptions": {
+        "split_invoice": 12,
+        "qty_overbilled": 4,
+        "unapproved_surcharge": 1
+      },
+      "good_sent_to_review_share": 0.0071
+    },
+    "rules_and_model": {
+      "invoices": 3606,
+      "bad_invoices": 1083,
+      "auto_approved": 2522,
+      "stp_rate": 0.6994,
+      "false_approvals": 17,
+      "false_approval_rate": 0.0157,
+      "false_approval_upper_95": 0.02345,
+      "false_approved_dollars": 27562.62,
+      "false_approved_exceptions": {
+        "split_invoice": 12,
+        "qty_overbilled": 4,
+        "unapproved_surcharge": 1
+      },
+      "good_sent_to_review_share": 0.0071
+    },
+    "rules_model_and_prepayment_recheck": {
+      "invoices": 3606,
+      "bad_invoices": 1083,
+      "auto_approved": 2508,
+      "stp_rate": 0.6955,
+      "false_approvals": 5,
+      "false_approval_rate": 0.00462,
+      "false_approval_upper_95": 0.00968,
+      "false_approved_dollars": 356.27,
+      "false_approved_exceptions": {
+        "qty_overbilled": 4,
+        "unapproved_surcharge": 1
+      },
+      "good_sent_to_review_share": 0.0079
+    }
+  },
+  "audit_chain_verified": [
+    true,
+    3606
+  ]
+}

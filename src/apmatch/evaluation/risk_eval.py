@@ -34,6 +34,12 @@ SEED = 20261208
 FEAT_PATH = Path("data/features/risk_features.csv")
 
 
+def make_lgb() -> lgb.LGBMClassifier:
+    return lgb.LGBMClassifier(
+        n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=20, random_state=SEED, verbose=-1
+    )
+
+
 def ece(p: np.ndarray, y: np.ndarray, bins: int = 10) -> float:
     idx = np.minimum((p * bins).astype(int), bins - 1)
     return float(
@@ -98,10 +104,8 @@ def run() -> dict:
 
     models = {
         "logistic": (make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, C=1.0)), X),
-        "lightgbm": (lgb.LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31,
-                                        min_child_samples=20, random_state=SEED, verbose=-1), X),
-        "lightgbm_iforest": (lgb.LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31,
-                                                min_child_samples=20, random_state=SEED, verbose=-1), Xi),
+        "lightgbm": (make_lgb(), X),
+        "lightgbm_iforest": (make_lgb(), Xi),
     }  # fmt: skip
     out = {
         "n": {"train": len(tr), "cal": len(ca), "test": len(te)},
