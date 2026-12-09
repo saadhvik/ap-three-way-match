@@ -138,7 +138,8 @@ def extract(pages: list[list[dict]]) -> dict:
             continue
 
         # Table header: a row naming a quantity column and a price/amount column, without numbers.
-        if not nums and re.search(r"\b(qty|quantity|units?)\b", low) and re.search(r"(price|rate|amount|total)", low):
+        flat = low.replace(" ", "")  # OCR may split a header word: "Qu antity"
+        if not nums and re.search(r"qty|quantity|units|shipped", flat) and re.search(r"price|rate|amount|total", flat):
             in_table = True
             columns = _columns(r)
             continue
@@ -159,7 +160,7 @@ def _columns(header: list[dict]) -> list[tuple[str, float, float]]:
             labels.append([w])
     cols = []
     for lab in labels:
-        t = " ".join(w["text"] for w in lab).lower()
+        t = "".join(w["text"] for w in lab).lower()
         if re.search(r"price|rate|each", t):
             kind = "price"
         elif re.search(r"amount|total|ext", t):

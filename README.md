@@ -6,7 +6,7 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 - the false-approval rate is **certified**, not just reported;
 - **no model can approve a payment.**
 
-**Status: week 1 of 7, done.** The data world, invoice renderer, gold sets and frozen targets are built. No models yet. The full plan is in [docs/plan.md](docs/plan.md).
+**Status: week 2 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Week 2 so far: arithmetic checks, OCR, and a rules extraction baseline. No trained models yet. The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Week 1
 
@@ -25,6 +25,27 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 
   Hashes in `eval/FROZEN.sha256` are checked by the tests.
 
+## Week 2 (in progress): reading the invoice
+
+- **Arithmetic checks and OCR digit repair** (`src/apmatch/arith.py`). Every invoice is checked three ways: qty × price = line amount, the lines sum to the subtotal, and subtotal + charges + tax = total. When a check fails, the reader searches the OCR's alternative readings for the most probable fix, changing at most two fields. Benchmark on all 18,432 invoices with simulated OCR digit errors:
+  - **Caught:** 99.9% of errors that change money. The ones missed move a line by less than a cent.
+  - **Vendor errors:** all 319 real vendor arithmetic errors were flagged, and 0 were "repaired" away.
+  - **Wrong corrections:** the repair picks the wrong value for some invoices (93 at a 3% error rate). So a repaired invoice is never treated as clean for auto-approval.
+- **Extraction schema and scoring** (`src/apmatch/extraction.py`). A line item counts only when qty, unit, unit price and amount all match.
+- **Rules baseline** (`src/apmatch/baseline_rules.py`): generic invoice keywords plus column detection from the table header. It does not use the renderer's layout list.
+- **Windows 11 built-in OCR** (`src/apmatch/ocr.py`, `uv sync --extra ocr`). No model download needed.
+
+Rules baseline on the test split (843 invoices, 300 of them in layouts never seen in training):
+
+| Input | Layouts | Header fields | Line-item F1 | Whole invoice exact |
+|---|---|---:|---:|---:|
+| Perfect text | seen | 98.8% | 90.0% | 81.4% |
+| Perfect text | unseen | 98.8% | 95.4% | 87.0% |
+| Windows OCR | seen | 93.4% | 35.1% | 6.5% |
+| Windows OCR | unseen | 94.0% | 27.5% | 7.7% |
+
+With perfect text, rules already meet the frozen extraction targets on these synthetic layouts, so that comparison says little. The hard part is real OCR output: line-item F1 falls to about 33%. That is the bar the trained extractor has to beat, measured on the same cached OCR words.
+
 ## Run it
 
 ```bash
@@ -34,6 +55,9 @@ uv sync
 uv run apmatch generate                            # data/generated (about 30 MB, about 10 s)
 uv run apmatch load                                # ERP tables into Postgres on port 5433
 uv run apmatch render --per-template 5             # sample page images + annotations.jsonl
+uv run apmatch build-extraction-sets              # about 2,500 page images for extraction (about 45 min)
+uv sync --extra ocr                                # Windows only: built-in OCR bindings
+uv run python -m apmatch.evaluation.extraction_eval test
 uv run pytest -q
 ```
 

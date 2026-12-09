@@ -107,3 +107,19 @@ def test_rules_baseline_reads_clean_renders(docs):
     s = score(preds, golds)
     assert s["header_accuracy_mean"] >= 0.95, s
     assert s["line_f1"] >= 0.95, s
+
+
+def test_windows_ocr_reads_a_rendered_page(docs, tmp_path):
+    pytest.importorskip("winrt.windows.media.ocr")
+    from apmatch.ocr import read_pages
+
+    d = next(x for x in docs if x["lines"])
+    pg = render_document(d, 0)[0]
+    path = tmp_path / "p.png"
+    pg.img.save(path)
+    words = read_pages([path])[0]
+    text = {w["text"] for w in words}
+    assert d["remit_account"] in text
+    for w in words:
+        x0, y0, x1, y1 = w["box"]
+        assert 0 <= x0 < x1 and 0 <= y0 < y1
