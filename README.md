@@ -143,7 +143,7 @@ On calibration vendors, the chosen threshold had 0 false approvals out of 917 ba
 
 **Result against the frozen targets:**
 - Straight-through rate (target ≥ 60%): **met**, at 69.6%.
-- False-approval bound (target ≤ 0.5%): **missed**, at 0.97%.
+- False-approval bound (target ≤ 0.5%): **missed**, at 0.97%. It was re-certified on a fresh world below; there it is met at 0.097%, but straight-through falls to 58%.
 
 The 5 test false approvals are 4 small quantity overbills and 1 surcharge, worth $356 together. Fewer than 1% of good invoices are sent to review.
 
@@ -152,6 +152,28 @@ The 5 test false approvals are 4 small quantity overbills and 1 surcharge, worth
 **What each piece adds:** on this data the model already catches everything the rules catch, so the rules add no extra catches here. They stay as policy that holds even if the model drifts or is attacked. The model catches the price, quantity, tax and surcharge problems that no rule sees. The pre-payment re-check removes the split-invoice losses ($27.2k of the $27.6k).
 
 ![Router trade-off](artifacts/router_tradeoff.png)
+
+### Re-certification on a fresh world
+
+The first test vendors have now been seen, so any change to the threshold method has to be certified on new data. The new method was committed (`69fe48a`) before world B existed:
+- **More bad invoices for the choice:** world-A train vendors are scored out of fold (5 folds grouped by vendor) and pooled with the calibration vendors. That gives 3,877 bad invoices instead of 917.
+- **A design bound below the target:** fixed-sequence testing on the pool at 0.25%, so the true rate sits well under 0.5% and the certificate has room.
+
+The frozen system was then run once on **world B**: a new generator seed, so every vendor, PO, receipt and invoice is new. It is the LightGBM model fitted on world-A train vendors, the Tier 0 rules, the pre-payment re-check and the chosen threshold (`python -m apmatch.evaluation.recertify`).
+
+| World B, 17,861 invoices (4,900 bad) | Result | Frozen target |
+|---|---:|---:|
+| False approvals | 1 (a $31 surcharge) | |
+| **95% upper bound on false-approval rate** | **0.097%** | ≤ 0.5%, **met** |
+| Straight-through rate | 58.0% | ≥ 60%, **missed** |
+| Good invoices sent to review | 20.0% | |
+
+Every exception type is caught at 100% except unapproved surcharges, at 99.8%.
+
+The certificate now holds with a wide margin: 1 false approval in 4,900, where the frozen target would allow about 15. The cost is automation, which landed 2 points under its target.
+
+**Where the lost automation went:** the 0.25% design bound puts the threshold at a risk score of 0.0013. About 18% of good invoices score above that and go to review, even though no rule fires on them. I checked whether the out-of-fold scores used for the choice run higher than the final model's, which would make the threshold stricter than intended. On world A they do not; they are slightly lower. The trade-off is set by the design bound alone. A looser bound between 0.25% and 0.5% would need another unseen world to certify. World B has now been used, so nothing was tuned on it.
+
 
 Still to come in week 4: the Tier 1 small language model for exception explanations, and the ablation against all-LLM routing.
 

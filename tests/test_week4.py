@@ -69,3 +69,18 @@ def test_audit_chain_detects_tampering(tmp_path):
     del lines[2]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert AuditLog.verify(path)[0] is False
+
+
+def test_threshold_choice_stops_at_first_failure():
+    import numpy as np
+
+    from apmatch.evaluation.recertify import choose
+
+    score = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    bad = np.array([False, False, True, False, False, True])
+    none = np.zeros(6, bool)
+    # With 2 bad invoices no false approval can be certified below 0.25%: approve nothing.
+    assert choose(score, bad, none, none, 0.0025) == 0.0
+    # A rule that blocks the bad invoice at 0.3 lets the threshold move past it.
+    rules = np.array([False, False, True, False, False, False])
+    assert choose(score, bad, rules, none, 0.80) == 0.6
