@@ -42,6 +42,11 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+train = [
+    "accelerate>=1.16.0",
+    "torch>=2.15.0",
+    "transformers>=4.46",
+]
 
 [tool.ruff]
 line-length = 120

@@ -10,7 +10,7 @@ Output:
 Licence note: the microsoft/layoutlmv3-base weights are CC BY-NC-SA 4.0 (non-commercial). Swap
 MODEL for "SCUT-DLVCLab/lilt-roberta-en-base" (MIT) for a permissive comparison; LiLT takes no image.
 
-    pip install -q "transformers>=4.46" datasets seqeval accelerate
+    pip install -q "transformers==5.27.0" accelerate
     python train_layoutlmv3.py --data /kaggle/input/apmatch-layout --out /kaggle/working
 """
 
@@ -82,21 +82,28 @@ class Pages(Dataset):
 
 
 def word_predictions(model, processor, rows, img_dir, device) -> list[list[int]]:
-    """Label of each word = prediction on its first sub-token. Words past 512 tokens get "O"."""
+    """Label of each word = prediction on its first sub-token. Pages longer than 512 tokens are read in
+    successive windows, each starting at the first word the previous window did not reach."""
     model.eval()
     out = []
     for r in rows:
         img = Image.open(img_dir / r["image"]).convert("RGB")
-        enc = processor(img, r["words"], boxes=r["boxes"], truncation=True, max_length=512, return_tensors="pt")
-        word_ids = enc.word_ids(0)
-        with torch.no_grad():
-            logits = model(**{k: v.to(device) for k, v in enc.items()}).logits[0].argmax(-1).tolist()
         labs = [0] * len(r["words"])
-        seen = set()
-        for tok, w in enumerate(word_ids):
-            if w is not None and w not in seen:
-                seen.add(w)
-                labs[w] = logits[tok]
+        start = 0
+        while start < len(r["words"]):
+            enc = processor(
+                img, r["words"][start:], boxes=r["boxes"][start:], truncation=True, max_length=512, return_tensors="pt"
+            )
+            word_ids = enc.word_ids(0)
+            with torch.no_grad():
+                pred = model(**{k: v.to(device) for k, v in enc.items()}).logits[0].argmax(-1).tolist()
+            seen = set()
+            for tok, w in enumerate(word_ids):
+                if w is not None and w not in seen:
+                    seen.add(w)
+                    labs[start + w] = pred[tok]
+            reached = max(seen) + 1 if seen else len(r["words"]) - start
+            start += max(1, reached)
         out.append(labs)
     return out
 
@@ -122,7 +129,7 @@ def main():
         per_device_train_batch_size=4,
         gradient_accumulation_steps=2,
         learning_rate=3e-5,
-        warmup_ratio=0.1,
+        warmup_steps=0.1,  # transformers 5: a value below 1 is a fraction of total steps
         weight_decay=0.01,
         eval_strategy="epoch",
         save_strategy="epoch",
