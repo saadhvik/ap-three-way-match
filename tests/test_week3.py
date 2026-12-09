@@ -54,3 +54,50 @@ def test_near_miss_conflicts():
 def test_resolve_uom(uom, text, expected):
     sku_uoms = {"EA": 1, "BX": 100, "CS": 1000, "FT": 1, "RL": 500}
     assert resolve_uom(uom, text, sku_uoms) == expected
+
+
+# --- risk features ---------------------------------------------------------------------------
+
+from apmatch.risk_features import _edit, _po_number  # noqa: E402
+
+PO_REFS = [
+    ("PO-400470", "PO-400470"),
+    ("PO 400470", "PO-400470"),
+    ("P0-431555", "PO-431555"),
+    ("po#409701", "PO-409701"),
+    ("406901", "PO-406901"),
+    ("12", None),
+]
+
+
+@pytest.mark.parametrize(("ref", "po"), PO_REFS)
+def test_po_number_normalised(ref, po):
+    assert _po_number(ref) == po
+
+
+def test_edit_distance():
+    assert _edit("INV-1001", "INV-1001") == 0
+    assert _edit("INV-1001", "INV-1001-1") == 2
+    assert _edit("5015", "5051") == 2
+
+
+def test_risk_features_fire_on_their_exceptions():
+    import csv
+
+    from apmatch.risk_features import build
+
+    feats = build()
+    with open("data/generated/truth/labels.csv", encoding="utf-8") as fh:
+        labels = {r["doc_id"]: r["exception"] for r in csv.DictReader(fh)}
+
+    def mean(exc, key):
+        xs = [feats[d][key] for d, e in labels.items() if e == exc]
+        return sum(xs) / len(xs)
+
+    assert mean("duplicate_exact", "inv_number_seen") == 1.0
+    assert mean("none", "inv_number_seen") < 0.01
+    assert mean("bank_change", "bank_valid") == 0.0 and mean("none", "bank_valid") == 1.0
+    assert mean("missing_po", "po_resolved_share") == 0.0
+    assert mean("shell_vendor", "vendor_known") == 0.0
+    assert mean("price_variance", "max_price_var") > 0.05 > mean("none", "max_price_var")
+    assert mean("arithmetic_error", "arith_violations") >= 1.0 > mean("none", "arith_violations")

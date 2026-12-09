@@ -1,0 +1,241 @@
+{
+  "n": {
+    "train": 11359,
+    "cal": 3467,
+    "test": 3606
+  },
+  "test_positive_rate": 0.3003,
+  "logistic": {
+    "uncalibrated": {
+      "pr_auc": 0.9903,
+      "brier": 0.0211,
+      "ece": 0.0319,
+      "recall_at_0.5": 0.9224,
+      "precision_at_0.5": 0.9891,
+      "dollar_recall_at_0.5": 0.8717,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 0.873,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.944,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.562,
+        "tax_error": 0.901,
+        "unapproved_surcharge": 0.73
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.125
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "price_creep": 933,
+        "qty_overbilled": 10081,
+        "split_invoice": 3582914,
+        "tax_error": 1729,
+        "unapproved_surcharge": 231677
+      }
+    },
+    "isotonic": {
+      "pr_auc": 0.9872,
+      "brier": 0.015,
+      "ece": 0.0048,
+      "recall_at_0.5": 0.9741,
+      "precision_at_0.5": 0.9635,
+      "dollar_recall_at_0.5": 0.9378,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 0.97,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.981,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.688,
+        "tax_error": 1.0,
+        "unapproved_surcharge": 0.892
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.375
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "price_creep": 116,
+        "qty_overbilled": 7383,
+        "split_invoice": 1775856,
+        "unapproved_surcharge": 73307
+      }
+    }
+  },
+  "lightgbm": {
+    "uncalibrated": {
+      "pr_auc": 0.9978,
+      "brier": 0.007,
+      "ece": 0.0069,
+      "recall_at_0.5": 0.9871,
+      "precision_at_0.5": 0.9853,
+      "dollar_recall_at_0.5": 0.9123,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 1.0,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.981,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.656,
+        "tax_error": 0.99,
+        "unapproved_surcharge": 1.0
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.312
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "qty_overbilled": 10807,
+        "split_invoice": 2592701,
+        "tax_error": 12491
+      }
+    },
+    "isotonic": {
+      "pr_auc": 0.9973,
+      "brier": 0.0066,
+      "ece": 0.0032,
+      "recall_at_0.5": 0.9825,
+      "precision_at_0.5": 0.9907,
+      "dollar_recall_at_0.5": 0.8789,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 1.0,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.972,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.562,
+        "tax_error": 0.98,
+        "unapproved_surcharge": 1.0
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.125
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "qty_overbilled": 17196,
+        "split_invoice": 3582914,
+        "tax_error": 12800
+      }
+    },
+    "top_features_gain": [
+      "inv_number_paid",
+      "qty_over_received_share",
+      "max_price_var",
+      "tax_delta_abs_log",
+      "nonfreight_charges_share",
+      "vendor_matches_po",
+      "bank_valid",
+      "same_po_7d_sum_log",
+      "inv_number_seen",
+      "n_po_refs"
+    ]
+  },
+  "lightgbm_iforest": {
+    "uncalibrated": {
+      "pr_auc": 0.9972,
+      "brier": 0.0072,
+      "ece": 0.0063,
+      "recall_at_0.5": 0.9861,
+      "precision_at_0.5": 0.9871,
+      "dollar_recall_at_0.5": 0.9124,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 1.0,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.981,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.656,
+        "tax_error": 0.98,
+        "unapproved_surcharge": 1.0
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.312
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "qty_overbilled": 9874,
+        "split_invoice": 2592701,
+        "tax_error": 12800
+      }
+    },
+    "isotonic": {
+      "pr_auc": 0.9962,
+      "brier": 0.0073,
+      "ece": 0.004,
+      "recall_at_0.5": 0.9788,
+      "precision_at_0.5": 0.9925,
+      "dollar_recall_at_0.5": 0.8938,
+      "recall_by_exception_at_0.5": {
+        "arithmetic_error": 1.0,
+        "bank_change": 1.0,
+        "duplicate_exact": 1.0,
+        "duplicate_near": 1.0,
+        "missing_po": 1.0,
+        "price_creep": 0.996,
+        "price_variance": 1.0,
+        "qty_overbilled": 0.954,
+        "shell_vendor": 1.0,
+        "split_invoice": 0.594,
+        "tax_error": 0.98,
+        "unapproved_surcharge": 0.973
+      },
+      "split_recall_first_piece": {
+        "n": 16,
+        "recall": 0.188
+      },
+      "split_recall_later_pieces": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "missed_dollars_by_exception": {
+        "price_creep": 20,
+        "qty_overbilled": 40156,
+        "split_invoice": 3094712,
+        "tax_error": 12800,
+        "unapproved_surcharge": 20813
+      }
+    }
+  }
+}

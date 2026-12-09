@@ -6,7 +6,7 @@ Accounts payable teams check every vendor invoice against its purchase order (PO
 - the false-approval rate is **certified**, not just reported;
 - **no model can approve a payment.**
 
-**Status: weeks 2 and 3 of 7 in progress.** Week 1 (data world, renderer, gold sets, frozen targets) is done. Built since: arithmetic checks, OCR, a rules extraction baseline, LayoutLMv3 fine-tuned on Kaggle (it reaches the OCR ceiling), and line-item matching. The full plan is in [docs/plan.md](docs/plan.md).
+**Status: weeks 1–3 of 7 done.** Week 1 built the data world, renderer, gold sets and frozen targets. Built since: arithmetic checks, OCR, a rules extraction baseline, LayoutLMv3 fine-tuned on Kaggle (it reaches the OCR ceiling), line-item matching, and a calibrated risk model. The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Week 1
 
@@ -67,7 +67,7 @@ A missing unit can be filled from the PO line during matching, which is why both
 
 `training/train_layoutlmv3.py` fine-tunes LayoutLMv3 on a Kaggle or Colab GPU from `data/layout/*.jsonl` (validation loss 0.54 after epoch 1, 0.036 after epoch 8). `apmatch.evaluation.score_token_preds` scores its output with the same decoder; the predictions are in `artifacts/layoutlmv3/`.
 
-## Week 3 (in progress): line-item matching
+## Week 3: line-item matching and risk model
 
 `src/apmatch/linematch.py` maps a vendor's line text to a catalogue SKU and the billed unit to base units per unit:
 - **Stage 0, vendor part number:** a printed part number found in the ERP's vendor-part table decides the SKU outright.
@@ -89,6 +89,32 @@ The 90% top-1 target is met. **The calibration target (ECE ≤ 0.05) is missed:*
 - **Next step:** fixing calibration needs a calibration set that looks like real vendor text.
 
 `training/finetune_bge.py` fine-tunes bge-small (MIT) on CPU in about 12 minutes, with in-batch negatives and one BM25 hard negative per pair.
+
+### Risk model
+
+`src/apmatch/risk_features.py` builds 32 features per invoice from the printed document and the ERP, never from labels. Invoices are processed in arrival order, so each one sees only earlier invoices and recorded payments. The features cover:
+- unit price against the PO line, in base units;
+- billed quantity beyond what was received, net of earlier billing;
+- tax against the site rate, and non-freight charges;
+- footing errors;
+- invoice numbers seen or paid before, and near-duplicate numbers on similar totals;
+- same-PO invoices in the past 7 days;
+- whether the vendor is in the master, and whether the remit-to account is valid on the invoice date.
+
+The target is "not auto-approvable" (any exception, 30% of test invoices). Models are fitted on train vendors, calibrated with isotonic regression on calibration vendors, and scored on the 3,606 test-vendor invoices (`python -m apmatch.evaluation.risk_eval`).
+
+| Test vendors, isotonic-calibrated | PR-AUC (target ≥ 0.85) | ECE (target ≤ 0.03) | Brier | Recall at 0.5 | Dollars at risk caught |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression | 0.987 | 0.005 | 0.015 | 97.4% | 93.8% |
+| **LightGBM** | **0.997** | **0.003** | **0.007** | 98.3% | 87.9% |
+| LightGBM + Isolation Forest score | 0.996 | 0.004 | 0.007 | 97.9% | 89.4% |
+
+Both targets are met. The Isolation Forest score adds nothing on test, so plain LightGBM is the chosen model. Read these numbers with three caveats:
+- **The features use the printed values, not OCR output.** The synthetic exceptions are clean, so the model separates them almost perfectly. The harder test is the same features computed from extracted fields; that comes with the end-to-end run.
+- **Most missed dollars are split invoices.** The first piece of a split arrives before any sibling exists, so nothing at arrival time shows it is part of a split. The model catches 2 of those 16 first pieces and all 16 later pieces. That accounts for $35.8k of the $36.1k missed. A check just before payment, when the siblings are known, is the fix, and it belongs in the router (week 4).
+- **The dollar column can favour the weaker model.** Logistic regression catches more dollars at 0.5 because it flags more first split pieces. It also has lower precision (96.4% against 99.1%).
+
+![Reliability diagram](artifacts/risk_reliability.png)
 
 ## Run it
 
