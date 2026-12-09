@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+data/generated/
+data/rendered/
+data/external/
+artifacts/
+mlruns/

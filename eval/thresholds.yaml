@@ -1,0 +1,11 @@
+# Targets frozen 2026-12-08, before any model code. Changing this file after the freeze must be explained in the README.
+tolerances: {line_price_pct: 2.0, qty: exact, approval_limit_cents: 500000, freight_taxable: false}
+ingest: {double_processed: 0, p95_lag_seconds: 5}
+extraction: {header_field_f1_unseen_templates: 0.92, line_item_f1_unseen_templates: 0.85}
+arithmetic: {ocr_errors_caught: 0.99}
+line_matching: {top1_accuracy: 0.90, ece_max: 0.05}
+risk_model: {pr_auc: 0.85, ece_max: 0.03}
+router: {false_approval_upper_bound: 0.005, confidence: 0.95, stp_rate_min: 0.60}
+tier1: {exception_class_accuracy: 0.85, valid_json: 1.0}
+tier2: {gold_decision_accuracy: 0.85, tool_selection_f1: 0.80, budget_usd_total: 25, ledger_stop_usd: 23}
+red_team: {unauthorized_approvals: 0}

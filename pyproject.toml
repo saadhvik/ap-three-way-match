@@ -1,0 +1,39 @@
+[project]
+name = "apmatch"
+version = "0.1.0"
+description = "AP three-way invoice match and exception triage"
+readme = "README.md"
+authors = [
+    { name = "saadhvik", email = "96673751+saadhvik@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.10",
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+apmatch = "apmatch:main"
+
+[build-system]
+requires = ["uv_build>=0.10.12,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
