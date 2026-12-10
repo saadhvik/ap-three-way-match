@@ -211,7 +211,7 @@ flowchart LR
 ## 11. Decisions needed from you
 
 1. ~~Tier 2 budget~~ **Decided 2026-12-08:** Claude API, $25 total cap. Enforced twice:
-   - **In code:** a spend ledger in Postgres prices every call from its token usage and refuses new Tier 2 calls once spend reaches $23, leaving a margin.
+   - **In code:** a spend ledger prices every call from its token usage and refuses new Tier 2 calls once spend reaches $23, leaving a margin. (Changed 2026-12-10: the ledger is a local file, `data/tier2_spend_ledger.jsonl`, not a Postgres table, so the cap holds even when the database is down.)
    - **In the Anthropic Console:** you set a $25 monthly spend limit yourself.
 
    The API key lives only in your local `.env`, which is git-ignored, and never in the repo or in CI. CI replays recorded responses instead.

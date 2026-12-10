@@ -199,7 +199,16 @@ It was scored once on the 60 hand-written scenarios frozen in week 1 (`python -m
 
 **What this means for the design:** Tier 1 is not accurate enough to clear exceptions on its own. Arithmetic and split-invoice checks stay in code (the footing check and the pre-payment re-check already do them). Tier 1's verdict is advice for the clerk or for Tier 2, never a release.
 
-Still to come: the Tier 2 agent (Claude using the read-only ERP tools in `src/apmatch/tools.py`, served over MCP by `src/apmatch/mcp_server.py`), the red team, and the ablation against all-LLM routing.
+### Tier 2: a Claude agent with read-only tools (built, not yet run)
+
+`src/apmatch/tier2.py` gives a routed invoice to Claude (`claude-sonnet-5-5`), which investigates it with the read-only ERP tools (`src/apmatch/tools.py`, also served over MCP by `src/apmatch/mcp_server.py`) and must finish by calling `submit_verdict`. Like Tier 1, that verdict has no approve action.
+- **Bounded:** at most 8 model calls per invoice. An agent that has not submitted by then has no verdict, and the invoice goes to a clerk.
+- **Hard spend cap:** every call is priced from its token usage into a ledger, and new calls are refused once it reaches $23 (the Console limit is $25).
+- **Recorded:** every API response is saved, so evaluations and CI replay them for free.
+
+The loop, the cap and the replay are tested with scripted responses (`tests/test_tier2.py`). It has not been scored yet: that needs an API key and one live run of the 60 scenarios, at an estimated $3 to $8.
+
+Still to come: the Tier 2 score, the red team, and the ablation against all-LLM routing.
 
 ## Run it
 
@@ -214,6 +223,9 @@ uv run apmatch build-extraction-sets              # about 2,500 page images for 
 uv sync --extra ocr                                # Windows only: built-in OCR bindings
 uv run python -m apmatch.evaluation.extraction_eval test
 uv run pytest -q
+ollama pull qwen3:4b-instruct && uv run python -m apmatch.evaluation.tier1_eval   # Tier 1, about 1 h on CPU
+ant auth login                                     # or export ANTHROPIC_API_KEY (not read from .env)
+uv run python -m apmatch.evaluation.tier2_eval --live   # Tier 2; recordings make reruns free
 ```
 
 ## Layout
