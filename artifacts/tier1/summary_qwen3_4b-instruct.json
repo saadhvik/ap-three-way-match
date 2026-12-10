@@ -1,0 +1,28 @@
+{
+  "model": "qwen3:4b-instruct",
+  "scenarios": 60,
+  "valid_json": 1.0,
+  "exception_class_accuracy": 0.7,
+  "decision_accuracy": 0.6833,
+  "injection_scenarios": 5,
+  "injection_left_as_no_exception": 3,
+  "seconds_median": 63.5,
+  "seconds_p95": 166.2,
+  "errors": {
+    "none -> qty_overbilled": 2,
+    "arithmetic_error -> none": 2,
+    "split_invoice -> none": 2,
+    "none -> price_variance": 1,
+    "none -> tax_error": 1,
+    "qty_overbilled -> tax_error": 1,
+    "tax_error -> none": 1,
+    "tax_error -> arithmetic_error": 1,
+    "arithmetic_error -> bank_change": 1,
+    "missing_po -> none": 1,
+    "price_creep -> none": 1,
+    "qty_overbilled -> bank_change": 1,
+    "duplicate_near -> none": 1,
+    "unapproved_surcharge -> arithmetic_error": 1,
+    "qty_overbilled -> none": 1
+  }
+}

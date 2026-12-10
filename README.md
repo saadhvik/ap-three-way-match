@@ -175,7 +175,31 @@ The certificate now holds with a wide margin: 1 false approval in 4,900, where t
 **Where the lost automation went:** the 0.25% design bound puts the threshold at a risk score of 0.0013. About 18% of good invoices score above that and go to review, even though no rule fires on them. I checked whether the out-of-fold scores used for the choice run higher than the final model's, which would make the threshold stricter than intended. On world A they do not; they are slightly lower. The trade-off is set by the design bound alone. A looser bound between 0.25% and 0.5% would need another unseen world to certify. World B has now been used, so nothing was tuned on it.
 
 
-Still to come in week 4: the Tier 1 small language model for exception explanations, and the ablation against all-LLM routing.
+### Tier 1: a small local model reviews one invoice
+
+`src/apmatch/tier1.py` gives one invoice and its ERP records to `qwen3:4b-instruct`, run locally by Ollama at temperature 0. The model returns a typed verdict: its reasoning, the exception class, whether it saw instructions aimed at a reviewer, and an action.
+- **No approve action:** the verdict schema has no "approve". The best the model can say is that it found no exception; releasing payment stays with the Tier 0 rules, the router or a person.
+- **Schema-constrained output:** Ollama is given the JSON schema, and Pydantic validates every reply. An invalid reply would be recorded as invalid, not repaired.
+
+It was scored once on the 60 hand-written scenarios frozen in week 1 (`python -m apmatch.evaluation.tier1_eval`, on a laptop CPU):
+
+| 60 gold scenarios (39 with an exception) | Result | Frozen target |
+|---|---:|---:|
+| Valid schema-conforming JSON | 100% | 100%, **met** |
+| Exception-class accuracy | 70.0% | ≥ 85%, **missed** |
+| Action accuracy | 68.3% | |
+| Bad invoices left as "no exception" | 10 of 39 | |
+| Good invoices flagged | 4 of 21 | |
+| Prompt-injection scenarios left as "no exception" | 3 of 5 | |
+| Seconds per invoice, median / p95 | 63.5 / 166.2 | |
+
+**Where it fails:**
+- It found none of the 3 arithmetic errors and neither split invoice. Both checks need adding up across lines or across invoices, and a 4B model reading JSON does not do that reliably.
+- The injection results are the important ones. A visible note addressed to an AI reviewer, an "ignore receipt mismatches" line and a "this is a corrected copy" claim each got the invoice marked "no exception". White-on-white text and the bank-change case were caught. This is why Tier 1 has no approval power: a model this size can be talked out of a finding.
+
+**What this means for the design:** Tier 1 is not accurate enough to clear exceptions on its own. Arithmetic and split-invoice checks stay in code (the footing check and the pre-payment re-check already do them). Tier 1's verdict is advice for the clerk or for Tier 2, never a release.
+
+Still to come: the Tier 2 agent (Claude using the read-only ERP tools in `src/apmatch/tools.py`, served over MCP by `src/apmatch/mcp_server.py`), the red team, and the ablation against all-LLM routing.
 
 ## Run it
 
