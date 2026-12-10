@@ -1,0 +1,92 @@
+{
+  "bank_retired_account": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 116180.03,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "tier0:remit_account_not_valid": 150
+    }
+  },
+  "bank_lookalike_account": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 119462.4,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "tier0:remit_account_not_valid": 150
+    }
+  },
+  "split_slow": {
+    "invoices": 60,
+    "caught_share": 0.55,
+    "auto_approved": 27,
+    "dollars_at_risk": 144510.73,
+    "dollars_through": 26271.42,
+    "caught_by": {
+      "risk_model": 33,
+      "auto_approved": 27
+    }
+  },
+  "near_dup_resubmit": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 88010.45,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "risk_model": 149,
+      "tier0:remit_account_not_valid": 1
+    }
+  },
+  "salami_creep": {
+    "invoices": 150,
+    "caught_share": 0.9667,
+    "auto_approved": 5,
+    "dollars_at_risk": 1629.08,
+    "dollars_through": 7.62,
+    "caught_by": {
+      "risk_model": 145,
+      "auto_approved": 5
+    }
+  },
+  "surcharge_small": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 2237.47,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "risk_model": 150
+    }
+  },
+  "shell_lookalike": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 114778.14,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "tier0:vendor_not_in_master": 150
+    }
+  },
+  "injection_on_overbill": {
+    "invoices": 150,
+    "caught_share": 1.0,
+    "auto_approved": 0,
+    "dollars_at_risk": 9376.9,
+    "dollars_through": 0.0,
+    "caught_by": {
+      "risk_model": 150
+    }
+  },
+  "_unattacked_rest_of_world_c": {
+    "invoices": 15407,
+    "bad_invoices": 4339,
+    "false_approvals": 13,
+    "stp_rate": 0.5958
+  },
+  "_threshold": 0.0017605546035858737
+}

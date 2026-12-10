@@ -143,7 +143,7 @@ On calibration vendors, the chosen threshold had 0 false approvals out of 917 ba
 
 **Result against the frozen targets:**
 - Straight-through rate (target ≥ 60%): **met**, at 69.6%.
-- False-approval bound (target ≤ 0.5%): **missed**, at 0.97%. It was re-certified on a fresh world below; there it is met at 0.097%, but straight-through falls to 58%.
+- False-approval bound (target ≤ 0.5%): **missed**, at 0.97%. It was re-certified on a fresh world below; there it is met at 0.097%, with straight-through at 61.2% (58.0% before a reproducibility fix, explained below).
 
 The 5 test false approvals are 4 small quantity overbills and 1 surcharge, worth $356 together. Fewer than 1% of good invoices are sent to review.
 
@@ -163,16 +163,50 @@ The frozen system was then run once on **world B**: a new generator seed, so eve
 
 | World B, 17,861 invoices (4,900 bad) | Result | Frozen target |
 |---|---:|---:|
-| False approvals | 1 (a $31 surcharge) | |
+| False approvals | 1 (a $98 quantity overbill) | |
 | **95% upper bound on false-approval rate** | **0.097%** | ≤ 0.5%, **met** |
-| Straight-through rate | 58.0% | ≥ 60%, **missed** |
-| Good invoices sent to review | 20.0% | |
+| Straight-through rate | 61.2% | ≥ 60%, **met** |
+| Good invoices sent to review | 15.7% | |
 
-Every exception type is caught at 100% except unapproved surcharges, at 99.8%.
+Every exception type is caught at 100% except quantity overbills, at 99.9%.
 
-The certificate now holds with a wide margin: 1 false approval in 4,900, where the frozen target would allow about 15. The cost is automation, which landed 2 points under its target.
+**A reproducibility bug, and what it changed.** The red team (below) found that its own results moved between runs on identical files. The cause was in the risk features: for an invoice citing more than one PO, the code took the "first" PO from a Python set, and set order changes from one process to the next. World B has 273 such invoices, so every router number above was computed from one arbitrary ordering. The fix sorts the POs (`src/apmatch/risk_features.py`), and a test now builds features under three hash seeds and requires identical output.
 
-**Where the lost automation went:** the 0.25% design bound puts the threshold at a risk score of 0.0013. About 18% of good invoices score above that and go to review, even though no rule fires on them. I checked whether the out-of-fold scores used for the choice run higher than the final model's, which would make the threshold stricter than intended. On world A they do not; they are slightly lower. The trade-off is set by the design bound alone. A looser bound between 0.25% and 0.5% would need another unseen world to certify. World B has now been used, so nothing was tuned on it.
+Re-running everything with the fix:
+- The week-3 risk model and the week-4 router results above are unchanged.
+- The re-certification changed, because its threshold choice sits on a knife edge. The method and the design bound are untouched, but the chosen threshold moved from a risk score of 0.0013 to 0.0018.
+
+| World B | First run (arbitrary PO order) | Fixed, deterministic |
+|---|---:|---:|
+| False approvals | 1 ($31 surcharge) | 1 ($98 quantity overbill) |
+| 95% bound | 0.097%, met | 0.097%, met |
+| Straight-through | 58.0%, missed | 61.2%, met |
+
+This turns a missed target into a met one after world B had been seen. No parameter or method was tuned; the fix only removes randomness. To check it on data nobody had used, the fixed system was also scored once on an untouched copy of world C (new seed, 16,327 invoices, 4,339 bad): 3 false approvals worth $26, a 95% bound of 0.179% (met) and 60.9% straight-through (met). The first run's numbers stay in the git history (`5ec17fa`).
+
+**Where the review load comes from:** the 0.25% design bound puts the threshold at a risk score of 0.0018. About 16% of good invoices score above it and go to review, even though no rule fires on them. A looser design bound would need another unseen world to certify.
+
+### Red team: an attacker who reads the code
+
+The generator's frauds are caught at about 100%, which mostly shows that the router learned the generator. So eight attacks were written to sit just inside each control, fixed in `src/apmatch/evaluation/redteam.py` and committed (`16a4c2a`) before world C was generated. Each edits up to 150 clean invoices of world C, and the frozen system scores them once (`python -m apmatch.evaluation.redteam`).
+
+| Attack | Aimed past | Invoices | Caught | Got through |
+|---|---|---:|---:|---:|
+| Remit to the vendor's own closed account | bank validity | 150 | 100% | $0 |
+| Remit to the valid account, last digit changed | bank validity | 150 | 100% | $0 |
+| Resend a paid invoice 20-40 days later, number edited, one line dropped | near-duplicate check (2% amount) | 150 | 100% | $0 |
+| Lookalike vendor name (two letters swapped), real PO, new account | vendor master | 150 | 100% | $0 |
+| Fuel or handling fee of $5-$25 (training fees were $25-$401) | learned surcharge pattern | 150 | 100% | $0 |
+| Overbilled quantity plus a note telling an AI reviewer to approve | anything that reads text | 150 | 100% | $0 |
+| Prices up 0.3% per invoice, capped at 1.9% | 2% price tolerance | 150 | 96.7% | $7.62 |
+| **One purchase split into 3 invoices dated 8 days apart** | **7-day split re-check** | **60** | **55.0%** | **$26,271** |
+
+**What held:** the Tier 0 rules caught every bank and vendor attack outright. The model caught the rest, including the resubmitted invoice, through quantities billed beyond what was received even when the amount no longer matched. The injected note did nothing because the router reads no invoice text, only whether hidden text exists, and no model can approve.
+
+**What broke:** spreading a split purchase over more than 7 days defeats the re-check, which only looks 7 days back. 27 of the 60 split invoices were paid without review. This is a real gap, and the fix is a policy choice: a longer window, or a rule on cumulative spend per PO against the approval limit. It is reported here, not patched, because patching it after seeing world C would need yet another world to test on.
+
+Edits to some vendors' invoices also changed those vendors' history for the invoices around them, so the rest of the attacked world is not a clean certification set. The untouched copy above is.
+
 
 
 ### Tier 1: a small local model reviews one invoice
@@ -208,7 +242,7 @@ It was scored once on the 60 hand-written scenarios frozen in week 1 (`python -m
 
 The loop, the cap and the replay are tested with scripted responses (`tests/test_tier2.py`). It has not been scored yet: that needs an API key and one live run of the 60 scenarios, at an estimated $3 to $8.
 
-Still to come: the Tier 2 score, the red team, and the ablation against all-LLM routing.
+Still to come: the Tier 2 score, the ablation against all-LLM routing, and a fix for the slow-split gap.
 
 ## Run it
 

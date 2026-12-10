@@ -13,3 +13,5 @@ data/*.log
 data/layout/
 data/features/
 data/generated_b/
+data/generated_c/
+data/generated_c_clean/

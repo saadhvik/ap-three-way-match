@@ -1,0 +1,12 @@
+{
+  "invoices": 16327,
+  "bad_invoices": 4339,
+  "false_approvals": 3,
+  "false_approval_upper_95": 0.00179,
+  "stp_rate": 0.6094,
+  "false_approved_dollars": 26.21,
+  "false_approved_exceptions": {
+    "price_creep": 2,
+    "unapproved_surcharge": 1
+  }
+}

@@ -61,3 +61,23 @@ def test_world_files_are_valid_jsonl(attacked):
     d, *_ = attacked
     for line in (d / "documents" / "invoices.jsonl").open(encoding="utf-8"):
         json.loads(line)
+
+
+def test_features_do_not_depend_on_the_hash_seed(attacked):
+    """Regression: features once took the first PO from a set, so they changed between processes."""
+    import os
+    import subprocess
+    import sys
+
+    d, *_ = attacked
+    code = (
+        "import hashlib,json,sys;from pathlib import Path;from apmatch.risk_features import build;"
+        "print(hashlib.sha256(json.dumps(build(Path(sys.argv[1])),sort_keys=True).encode()).hexdigest())"
+    )
+
+    def run(seed: str) -> str:
+        env = {**os.environ, "PYTHONHASHSEED": seed}
+        return subprocess.run([sys.executable, "-c", code, str(d)], env=env, capture_output=True, text=True).stdout
+
+    out = {run(s) for s in ("1", "2", "3")}
+    assert len(out) == 1 and len(next(iter(out)).strip()) == 64
