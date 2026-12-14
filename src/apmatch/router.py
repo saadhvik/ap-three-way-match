@@ -93,6 +93,45 @@ def split_pullbacks(gen_dir: Path = Path("data/generated")) -> set[str]:
     return held
 
 
+def cumulative_pullbacks(gen_dir: Path = Path("data/generated")) -> set[str]:
+    """Second version of the pre-payment re-check, written after the red team beat the 7-day one.
+
+    An invoice under the approval limit is held if, by its payment date, the under-limit invoices
+    received that cite the same PO (in the header or on a line) reach the limit together with it.
+    There is no time window, and the vendor name is not part of the key. So the under-limit invoices
+    auto-paid against any one PO always total less than the limit: the last one to arrive would see
+    all the others. Invoices sharing a number are not counted; the duplicate rules handle those."""
+    import csv
+
+    arrival = {r["doc_id"]: r["arrival_ts"][:10] for r in csv.DictReader((gen_dir / "meta" / "doc_index.csv").open())}
+    by_po: dict[str, list[dict]] = defaultdict(list)
+    for line in (gen_dir / "documents" / "invoices.jsonl").open(encoding="utf-8"):
+        d = json.loads(line)
+        if d["total_cents"] >= APPROVAL_LIMIT_CENTS:
+            continue
+        arr = date.fromisoformat(arrival[d["doc_id"]])
+        rec = {
+            "doc_id": d["doc_id"],
+            "arr": arr,
+            "pay": max(arr, date.fromisoformat(d["due_date"])),
+            "total": d["total_cents"],
+            "number": d["invoice_number"],
+        }
+        refs = [*d["po_refs"], *(ln["po_ref"] for ln in d["lines"] if ln["po_ref"])]
+        for p in {p for p in map(_po_number, refs) if p}:
+            by_po[p].append(rec)
+    held = set()
+    for group in by_po.values():
+        for a in group:
+            others: dict[str, int] = {}
+            for b in group:
+                if b["number"] != a["number"] and b["arr"] <= a["pay"]:
+                    others[b["number"]] = max(others.get(b["number"], 0), b["total"])
+            if others and a["total"] + sum(others.values()) >= APPROVAL_LIMIT_CENTS:
+                held.add(a["doc_id"])
+    return held
+
+
 class AuditLog:
     """Append-only JSONL with a SHA-256 hash chain."""
 
