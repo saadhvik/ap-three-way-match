@@ -127,7 +127,7 @@ A leak was found and fixed while building the router. The "invoice number alread
    - an invoice number already seen or paid;
    - no PO found, a footing error, or hidden text.
 2. **Risk threshold:** the invoice must score below a threshold chosen on the calibration vendors.
-3. **Pre-payment re-check:** on the payment date, an approved invoice is pulled back if another invoice from the same vendor on the same PO, dated within 7 days, has arrived since, and the two reach the $5,000 approval limit only together.
+3. **Pre-payment re-check:** on the payment date, an approved invoice is pulled back if another invoice from the same vendor on the same PO, dated within 7 days, has arrived since, and the two reach the $5,000 approval limit only together. (Replaced after the red team by a cumulative check per PO, [below](#closing-the-slow-split-gap). The results up to that section use the 7-day version.)
 4. **Audit log:** every decision goes to a hash-chained log. Each record carries the SHA-256 of the one before it, so editing or deleting a past record fails verification. That is tested, and the 3,606 test decisions verify.
 
 **How the threshold is chosen:** a false approval is a bad invoice (any exception) that gets paid without review. Thresholds are tested on calibration vendors from strictest to loosest. Each is accepted while the 95% Clopper-Pearson upper bound on its false-approval rate stays at or below the frozen 0.5%. Testing stops at the first failure (fixed-sequence testing). Test vendors are scored once, at the chosen threshold (`python -m apmatch.evaluation.router_eval`).
@@ -203,11 +203,38 @@ The generator's frauds are caught at about 100%, which mostly shows that the rou
 
 **What held:** the Tier 0 rules caught every bank and vendor attack outright. The model caught the rest, including the resubmitted invoice, through quantities billed beyond what was received even when the amount no longer matched. The injected note did nothing because the router reads no invoice text, only whether hidden text exists, and no model can approve.
 
-**What broke:** spreading a split purchase over more than 7 days defeats the re-check, which only looks 7 days back. 27 of the 60 split invoices were paid without review. This is a real gap, and the fix is a policy choice: a longer window, or a rule on cumulative spend per PO against the approval limit. It is reported here, not patched, because patching it after seeing world C would need yet another world to test on.
+**What broke:** spreading a split purchase over more than 7 days defeats the re-check, which only looks 7 days back. 27 of the 60 split invoices were paid without review. This is a real gap, and the fix is a policy choice: a longer window, or a rule on cumulative spend per PO against the approval limit. World C is now used up for judging a fix, so the fix was tested on new worlds, in the next section.
 
 Edits to some vendors' invoices also changed those vendors' history for the invoices around them, so the rest of the attacked world is not a clean certification set. The untouched copy above is.
 
 
+
+### Closing the slow-split gap
+
+The new re-check (`cumulative_pullbacks` in `src/apmatch/router.py`) has no time window. An invoice under $5,000 is held if, by its payment date, the under-limit invoices received that cite the same PO reach $5,000 together with it. That gives a guarantee by construction: under-limit invoices auto-paid against one PO always total less than the limit, because the last to arrive sees all the others. The test suite checks this on every PO of the attacked worlds.
+
+The rule, five attacks and three targets were committed (`01ef24d`) before worlds D, E and F were generated. The model and threshold did not change. Everything was scored once (`python -m apmatch.evaluation.split_fix`).
+
+| Split attack, three worlds pooled | Purchases | Invoices | Paid without review, 7-day check | Paid without review, cumulative check |
+|---|---:|---:|---:|---:|
+| 3 pieces, 8 days apart | 26 | 78 | 33 ($28,237) | **0 ($0)** |
+| 3 pieces, 20 days apart | 26 | 78 | 33 ($28,237) | 4 ($2,344) |
+| 3 pieces, 45 days apart | 26 | 78 | 31 ($25,840) | 16 ($11,005) |
+| 3 pieces, 70 days apart | 26 | 78 | 31 ($24,733) | 17 ($9,053) |
+| One piece per PO, each citing only its own PO | 5 | 35 | 18 ($10,316) | 18 ($10,316) |
+
+| Target, fixed in advance | Result |
+|---|---|
+| No timed split gets $5,000 or more of one purchase paid | **met**: 0 of 26 purchases at every gap (the 7-day check let through 1 or 2) |
+| Straight-through falls by at most 1 point on clean worlds | **met**: 60.5% to 60.3% |
+| Clean worlds: 95% bound ≤ 0.5%, straight-through ≥ 60% | **met**: 0.156% (14 false approvals in 13,986 bad invoices), 60.3% |
+
+**What it does not do:**
+- **A patient attacker still gets early pieces paid.** When pieces are further apart than the payment terms (30 to 60 days), the first is paid before the next exists. The loss per PO stays under $5,000, but it is not zero.
+- **Splitting along PO lines still works.** If each piece cites only its own PO, nothing links them. Each is then a small invoice against a separately approved PO, so whether it is fraud depends on policy. Catching it would take a vendor-level spending check.
+- **The attack sample is small:** 26 purchases, the same ones at each gap, and 5 for the PO attack.
+
+**A policy gap found on the way:** the ERP policy asks for a second approver at $5,000, but the router never enforced it. It auto-approved 23 such invoices out of 52,289. Enforcing it would cost 0.04 points of straight-through. It is measured here and not yet switched on.
 
 ### Tier 1: a small local model reviews one invoice
 
@@ -242,7 +269,7 @@ It was scored once on the 60 hand-written scenarios frozen in week 1 (`python -m
 
 The loop, the cap and the replay are tested with scripted responses (`tests/test_tier2.py`). It has not been scored yet: that needs an API key and one live run of the 60 scenarios, at an estimated $3 to $8.
 
-Still to come: the Tier 2 score, the ablation against all-LLM routing, and a fix for the slow-split gap.
+Still to come: the Tier 2 score and the ablation against all-LLM routing.
 
 ## Run it
 

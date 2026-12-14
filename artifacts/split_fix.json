@@ -1,0 +1,138 @@
+{
+  "threshold": 0.0017605546035858737,
+  "attacks": {
+    "split_8d": {
+      "purchases": 26,
+      "invoices": 78,
+      "seven_day": {
+        "invoices_through": 33,
+        "dollars_through": 28237.26,
+        "purchases_fully_paid": 2,
+        "purchases_paid_to_limit": 2
+      },
+      "cumulative": {
+        "invoices_through": 0,
+        "dollars_through": 0.0,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      }
+    },
+    "split_20d": {
+      "purchases": 26,
+      "invoices": 78,
+      "seven_day": {
+        "invoices_through": 33,
+        "dollars_through": 28237.26,
+        "purchases_fully_paid": 2,
+        "purchases_paid_to_limit": 2
+      },
+      "cumulative": {
+        "invoices_through": 4,
+        "dollars_through": 2343.93,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      }
+    },
+    "split_45d": {
+      "purchases": 26,
+      "invoices": 78,
+      "seven_day": {
+        "invoices_through": 31,
+        "dollars_through": 25840.47,
+        "purchases_fully_paid": 1,
+        "purchases_paid_to_limit": 1
+      },
+      "cumulative": {
+        "invoices_through": 16,
+        "dollars_through": 11005.35,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      }
+    },
+    "split_70d": {
+      "purchases": 26,
+      "invoices": 78,
+      "seven_day": {
+        "invoices_through": 31,
+        "dollars_through": 24733.17,
+        "purchases_fully_paid": 1,
+        "purchases_paid_to_limit": 1
+      },
+      "cumulative": {
+        "invoices_through": 17,
+        "dollars_through": 9053.46,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      }
+    },
+    "split_by_po": {
+      "purchases": 5,
+      "invoices": 35,
+      "seven_day": {
+        "invoices_through": 18,
+        "dollars_through": 10316.0,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      },
+      "cumulative": {
+        "invoices_through": 18,
+        "dollars_through": 10316.0,
+        "purchases_fully_paid": 0,
+        "purchases_paid_to_limit": 0
+      }
+    }
+  },
+  "clean_pooled": {
+    "seven_day": {
+      "invoices": 52289,
+      "bad_invoices": 13986,
+      "false_approvals": 21,
+      "false_approval_upper_95": 0.00216,
+      "stp_rate": 0.6046,
+      "good_sent_to_review_share": 0.1752
+    },
+    "cumulative": {
+      "invoices": 52289,
+      "bad_invoices": 13986,
+      "false_approvals": 14,
+      "false_approval_upper_95": 0.00156,
+      "stp_rate": 0.6031,
+      "good_sent_to_review_share": 0.177
+    },
+    "cumulative_plus_second_approver": {
+      "invoices": 52289,
+      "bad_invoices": 13986,
+      "false_approvals": 13,
+      "false_approval_upper_95": 0.00148,
+      "stp_rate": 0.6027,
+      "good_sent_to_review_share": 0.1776
+    },
+    "auto_approved_at_or_over_limit": 23
+  },
+  "clean_by_world": {
+    "d": {
+      "invoices": 17727,
+      "bad_invoices": 4615,
+      "false_approvals": 3,
+      "false_approval_upper_95": 0.00168,
+      "stp_rate": 0.6072,
+      "good_sent_to_review_share": 0.1794
+    },
+    "e": {
+      "invoices": 17106,
+      "bad_invoices": 4593,
+      "false_approvals": 10,
+      "false_approval_upper_95": 0.00369,
+      "stp_rate": 0.6018,
+      "good_sent_to_review_share": 0.1781
+    },
+    "f": {
+      "invoices": 17456,
+      "bad_invoices": 4778,
+      "false_approvals": 1,
+      "false_approval_upper_95": 0.00099,
+      "stp_rate": 0.6004,
+      "good_sent_to_review_share": 0.1734
+    }
+  }
+}

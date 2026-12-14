@@ -7,6 +7,9 @@
 3. Pre-payment re-check: on the payment date, an auto-approved invoice is pulled back if another
    invoice from the same vendor on the same PO, dated within 7 days, arrived in the meantime and the
    two together reach the approval limit while each is under it (a split purchase).
+   `split_pullbacks` is this 7-day version, kept so earlier results reproduce.
+   `cumulative_pullbacks` replaces it after the red team: every under-limit invoice received on the
+   PO counts, with no time window.
 
 Every decision is written to a hash-chained audit log: each record carries the SHA-256 of the
 previous record, so editing or deleting any past record breaks verification.
