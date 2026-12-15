@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Generate the synthetic world (byte-reproducible, about 10 s)
+        run: uv run apmatch generate
+      - name: Tests (frozen gold hashes, determinism, Tier 2 loop on scripted responses; no API key, no GPU)
+        run: uv run pytest -q

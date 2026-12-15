@@ -1,5 +1,7 @@
 # AP Three-Way Match & Exception Triage
 
+[![ci](https://github.com/saadhvik/ap-three-way-match/actions/workflows/ci.yml/badge.svg)](https://github.com/saadhvik/ap-three-way-match/actions/workflows/ci.yml)
+
 Accounts payable teams check every vendor invoice against its purchase order (PO) and goods receipt before paying. This project automates that check:
 - clean invoices are approved by deterministic rules;
 - exceptions are triaged by a small local model and a bounded LLM agent;
@@ -296,7 +298,8 @@ src/apmatch/      catalogue, erp (vendors/POs/receipts), invoices (exceptions + 
 infra/            docker-compose (Postgres+pgvector, Redpanda), SQL schema
 eval/             frozen gold sets, thresholds, hashes; authoring script for the scenarios
 docs/             plan, data card
-tests/            reproducibility, invoice arithmetic, label quarantine, frozen gold, renderer
+tests/            run in CI on every push (lint, generator, 91 tests incl. the Tier 2 loop on scripted responses; no API key or GPU)
+                  reproducibility, invoice arithmetic, label quarantine, frozen gold, renderer
 ```
 
 ## Licences
